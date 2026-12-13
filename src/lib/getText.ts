@@ -4,6 +4,7 @@ import { hasSnippedContent, unsnipContent } from './snipTagContent';
 
 export function getText(node: Node, options: ParserOptions, unsnip = false) {
     const leadingComments: Node[] = (node as any).leadingComments;
+    const end = getEndWithTrailingComments(node, options);
     const text =
         options.originalText.slice(
             options.locStart(
@@ -11,8 +12,8 @@ export function getText(node: Node, options: ParserOptions, unsnip = false) {
                 // in the `start` of the node itself
                 (leadingComments && leadingComments[0]) || node,
             ),
-            options.locEnd(node),
-        ) + getClosingParens(node, leadingComments, options);
+            end,
+        ) + getClosingParens(end, leadingComments, node, options);
 
     if (!unsnip || !hasSnippedContent(text)) {
         return text;
@@ -21,12 +22,32 @@ export function getText(node: Node, options: ParserOptions, unsnip = false) {
     return unsnipContent(text);
 }
 
+// Block comments right after the node, like the one in `{#if a /* b */}`, are not
+// included in its `end`. Return the end of the last of them, so they are kept.
+// Only comments separated from the node by whitespace are taken: a comment after a `)`
+// would leave that `)` unbalanced, and a `//` comment would be moved out of the braces.
+function getEndWithTrailingComments(node: Node, options: ParserOptions) {
+    const trailingComments: Node[] = (node as any).trailingComments ?? [];
+    let end: number = options.locEnd(node);
+    for (const comment of trailingComments) {
+        const gap = options.originalText.slice(end, options.locStart(comment));
+        if ((comment as any).type !== 'Block' || gap.trim() !== '') break;
+        end = options.locEnd(comment);
+    }
+    return end;
+}
+
 /**
  * When a leading comment comes before a `(` of the expression, the text from the comment
- * to the end of the node has the `(` but not its `)`. Return the missing `)`.
- * Comments between the node and the `)` are left out, like other trailing comments.
+ * to the end of the node and its trailing comments has the `(` but not its `)`.
+ * Return the missing `)`, looking for it from `end` onwards.
  */
-function getClosingParens(node: Node, leadingComments: Node[] | undefined, options: ParserOptions) {
+function getClosingParens(
+    end: number,
+    leadingComments: Node[] | undefined,
+    node: Node,
+    options: ParserOptions,
+) {
     if (!leadingComments || leadingComments.length === 0) {
         return '';
     }
@@ -46,7 +67,7 @@ function getClosingParens(node: Node, leadingComments: Node[] | undefined, optio
     }
 
     let closingParens = '';
-    let index: number = options.locEnd(node);
+    let index = end;
     while (openParens > 0) {
         index = skipWhitespaceAndComments(text, index);
         if (text[index] !== ')') break;
