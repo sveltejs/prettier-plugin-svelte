@@ -1,0 +1,12 @@
+{#if true /* condition */}{/if}
+{#if a /* a */}
+    <p>a</p>
+{:else if b /* b */}
+    <p>b</p>
+{/if}
+{#each items /* items */ as item, i (item.id /* key */)}
+    <p>{item /* item */}</p>
+{/each}
+{#key k /* k */}<p>k</p>{/key}
+<p class={value /* class */}>{value /* one */ /* two */}</p>
+{@html html /* html */}

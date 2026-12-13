@@ -48,7 +48,7 @@ const samples: Record<string, string> = {
     '{/* a */ ((value))}': '{/* a */ value}',
     '{/* a */ (value + 1)}': '{/* a */ value + 1}',
     '{/* a */ (value // b\n)}': '{/* a */ value}',
-    '{/* a */ (value /* b */)}': '{/* a */ value}',
+    '{/* a */ (value /* b */)}': '{/* a */ value /* b */}',
     '{/** @type {any} */ (value)}': '{/** @type {any} */ (value)}',
     '<div title={/* a */ (value)}></div>': '<div title={/* a */ value}></div>',
     '{#if /* a */ (value)}x{/if}': '{#if /* a */ value}x{/if}',
