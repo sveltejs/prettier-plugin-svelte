@@ -45,7 +45,10 @@ export const parsers: Record<string, Parser> = {
                     }
                 }
 
-                const root = _parse(text, { modern: true }) as Record<string, any>;
+                const root = _parse(options._svelte_rangeText ?? text, { modern: true }) as Record<
+                    string,
+                    any
+                >;
                 (root as ASTNode).__isRoot = true;
 
                 // Prettier does a sanity check on ast.comments after printing
@@ -73,6 +76,13 @@ export const parsers: Record<string, Parser> = {
         },
         preprocess: (text, options: ParserOptions) => {
             const result = snipScriptAndStyleTagContent(text);
+            // For partial ranges Prettier returns the preprocessed text without calling the
+            // Svelte printer. Keep the placeholders for the compiler, not the returned text.
+            if (options.rangeStart > 0 || options.rangeEnd < text.length) {
+                options._svelte_rangeText = result.text.trim();
+                return text;
+            }
+
             text = result.text.trim();
             // Prettier sets the preprocessed text as the originalText in case
             // the Svelte formatter is called directly. In case it's called
