@@ -1375,13 +1375,19 @@ function splitTextToDocs(node: TextNode): Doc[] {
     const text = getUnencodedText(node);
     const lines = text.split(/[\t\n\f\r ]+/);
 
-    let docs = join(line, lines).filter((doc) => doc !== '');
+    // `fill` expects content at even indexes and separators at odd indexes. If the text
+    // starts with whitespace, keep the leading empty string so that the words stay at even
+    // indexes. Otherwise `fill` only breaks a line once it has already exceeded the print width.
+    let docs = join(line, lines);
+    if (docs[docs.length - 1] === '') {
+        docs.pop();
+    }
 
     if (startsWithLinebreak(text)) {
-        docs[0] = hardline;
+        docs[1] = hardline;
     }
     if (startsWithLinebreak(text, 2)) {
-        docs = [hardline, ...docs];
+        docs = ['', hardline, ...docs];
     }
 
     if (endsWithLinebreak(text)) {
