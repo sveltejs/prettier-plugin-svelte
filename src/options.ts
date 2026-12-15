@@ -3,6 +3,7 @@ import { SortOrder, PluginConfig } from '..';
 
 export interface ParserOptions<T = any> extends PrettierParserOptions<T>, Partial<PluginConfig> {
     _svelte_ts?: boolean;
+    _svelte_rangeText?: string;
     _svelte_asFunction?: boolean;
 }
 
