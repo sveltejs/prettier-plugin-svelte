@@ -1076,8 +1076,14 @@ function printSvelteBlockChildren(path: AstPath, print: PrintFn, options: Parser
         return '';
     }
 
-    const whitespaceAtStartOfBlock = checkWhitespaceAtStartOfSvelteBlock(fragment, options);
-    const whitespaceAtEndOfBlock = checkWhitespaceAtEndOfSvelteBlock(fragment, options);
+    const ignoreWhitespace =
+        options.htmlWhitespaceSensitivity === 'ignore' && !isPreTagContent(path);
+    const whitespaceAtStartOfBlock = ignoreWhitespace
+        ? 'line'
+        : checkWhitespaceAtStartOfSvelteBlock(fragment, options);
+    const whitespaceAtEndOfBlock = ignoreWhitespace
+        ? 'line'
+        : checkWhitespaceAtEndOfSvelteBlock(fragment, options);
     const startline =
         whitespaceAtStartOfBlock === 'none'
             ? ''
