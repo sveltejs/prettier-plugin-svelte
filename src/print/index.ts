@@ -495,13 +495,7 @@ export function print(path: AstPath, options: ParserOptions, print: PrintFn): Do
                     return [node.name];
                 }
 
-                const quotes = !isLoneMustacheTag(node.value);
-                const attrNodeValue = printAttributeNodeValue(path, print, quotes, node);
-                if (quotes) {
-                    return [node.name, '=', '"', attrNodeValue, '"'];
-                } else {
-                    return [node.name, '=', attrNodeValue];
-                }
+                return [node.name, '=', printAttributeNodeValue(path, print, node)];
             }
         }
         case 'ExpressionTag':
@@ -663,13 +657,7 @@ export function print(path: AstPath, options: ParserOptions, print: PrintFn): Do
                     return [...prefix, `=${open}`, node.name, close];
                 }
             } else {
-                const quotes = !isLoneMustacheTag(node.value);
-                const attrNodeValue = printAttributeNodeValue(path, print, quotes, node);
-                if (quotes) {
-                    return [...prefix, '=', '"', attrNodeValue, '"'];
-                } else {
-                    return [...prefix, '=', attrNodeValue];
-                }
+                return [...prefix, '=', printAttributeNodeValue(path, print, node)];
             }
         case 'LetDirective':
             return [
@@ -1055,18 +1043,24 @@ function printTopLevelParts(
 function printAttributeNodeValue(
     path: AstPath<any>,
     print: PrintFn,
-    quotes: boolean,
     node: AttributeNode | StyleDirectiveNode,
 ) {
     const valueDocs = Array.isArray(node.value)
         ? path.map((childPath) => childPath.call(print), 'value')
         : [path.call(print, 'value')];
 
-    if (!quotes || !formattableAttributes.includes(node.name)) {
+    if (isLoneMustacheTag(node.value)) {
         return valueDocs;
-    } else {
-        return indent(group(trim(valueDocs, isLine)));
     }
+
+    const hasDoubleQuote =
+        Array.isArray(node.value) &&
+        node.value.some((part) => part.type === 'Text' && getUnencodedText(part).includes('"'));
+    const quote = hasDoubleQuote ? "'" : '"';
+    const value = formattableAttributes.includes(node.name)
+        ? indent(group(trim(valueDocs, isLine)))
+        : valueDocs;
+    return [quote, value, quote];
 }
 
 function printSvelteBlockChildren(path: AstPath, print: PrintFn, options: ParserOptions): Doc {
