@@ -156,10 +156,25 @@ export function print(path: AstPath, options: ParserOptions, print: PrintFn): Do
                     ) {
                         // Special treatment for class attribute on html elements. Prettier
                         // will force everything into one line, we deviate from that and preserve lines.
+                        const index = parent.value.indexOf(node);
+                        const isFirst = index === 0;
+                        const isLast = index === parent.value.length - 1;
+                        // Don't touch whitespace-only text around a single expression
+                        // (`class=" {a} "`), removing it would change its meaning
+                        const nonWhitespaceNodes = parent.value.filter(
+                            (n: Node) =>
+                                n.type !== 'Text' ||
+                                /[^ \t\r\n]/.test(getUnencodedText(n as TextNode)),
+                        );
+                        const keepWhitespaceAroundExpression =
+                            nonWhitespaceNodes.length === 1 &&
+                            nonWhitespaceNodes[0].type !== 'Text';
                         rawText = rawText.replace(
-                            /([^ \t\n])(([ \t]+$)|([ \t]+(\r?\n))|[ \t]+)/g,
+                            /([^ \t\n]|^)(([ \t]+$)|([ \t]+(\r?\n))|[ \t]+)/g,
                             // Remove trailing whitespace in lines with non-whitespace characters
-                            // except at the end of the string
+                            // except at the end of the string. Whitespace at the start of the
+                            // string is removed if it's the start of the attribute value, else
+                            // (it's preceded by a mustache tag) it's shrunk to a single space.
                             (
                                 match,
                                 characterBeforeWhitespace,
@@ -168,16 +183,29 @@ export function print(path: AstPath, options: ParserOptions, print: PrintFn): Do
                                 isEndOfLine,
                                 endOfLine,
                             ) =>
-                                isEndOfString
+                                isEndOfString ||
+                                (!characterBeforeWhitespace && keepWhitespaceAroundExpression)
                                     ? match
-                                    : characterBeforeWhitespace + (isEndOfLine ? endOfLine : ' '),
+                                    : characterBeforeWhitespace +
+                                      (isEndOfLine
+                                          ? endOfLine
+                                          : characterBeforeWhitespace || !isFirst
+                                            ? ' '
+                                            : ''),
                         );
                         // Shrink trailing whitespace in case it's followed by a mustache tag
-                        // and remove it completely if it's at the end of the string, but not
+                        // and remove it completely if it's at the end of the string or (for
+                        // whitespace-only text) at the start of the attribute value, but not
                         // if it's on its own line
                         rawText = rawText.replace(
-                            /([^ \t\n])[ \t]+$/,
-                            parent.value.indexOf(node) === parent.value.length - 1 ? '$1' : '$1 ',
+                            /([^ \t\n]|^)[ \t]+$/,
+                            (match, characterBeforeWhitespace) =>
+                                !characterBeforeWhitespace && keepWhitespaceAroundExpression
+                                    ? match
+                                    : characterBeforeWhitespace +
+                                      (isLast || (!characterBeforeWhitespace && isFirst)
+                                          ? ''
+                                          : ' '),
                         );
                     }
                     return replaceEndOfLineWith(rawText, literalline);
