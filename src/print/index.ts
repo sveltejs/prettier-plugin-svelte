@@ -1299,13 +1299,13 @@ function printChildren(path: AstPath, print: PrintFn, options: ParserOptions): D
     function handleTextChild(idx: number, childNode: TextNode) {
         handleWhitespaceOfPrevTextNode = false;
 
-        if (idx === 0 || idx === prepared_children.length - 1) {
+        if (idx === 0) {
             childDocs.push(printChild(idx));
             return;
         }
 
         const prevNode = prepared_children[idx - 1].node;
-        const nextNode = prepared_children[idx + 1].node;
+        const nextNode = prepared_children[idx + 1]?.node;
 
         if (
             isTextNodeStartingWithWhitespace(childNode) &&
@@ -1313,6 +1313,7 @@ function printChildren(path: AstPath, print: PrintFn, options: ParserOptions): D
             !isEmptyTextNode(childNode)
         ) {
             if (
+                nextNode &&
                 isInlineElement(path, options, prevNode) &&
                 !isTextNodeStartingWithLinebreak(childNode)
             ) {
@@ -1321,12 +1322,13 @@ function printChildren(path: AstPath, print: PrintFn, options: ParserOptions): D
                 childDocs.push(group([lastChildDoc, line]));
             }
 
+            // A block already adds a softline before this text, even for the last child.
             if (isBlockElement(prevNode, options) && !isTextNodeStartingWithLinebreak(childNode)) {
                 trimTextNodeLeft(childNode);
             }
         }
 
-        if (isTextNodeEndingWithWhitespace(childNode)) {
+        if (nextNode && isTextNodeEndingWithWhitespace(childNode)) {
             if (
                 isInlineElement(path, options, nextNode) &&
                 !isTextNodeEndingWithLinebreak(childNode)
@@ -1375,20 +1377,26 @@ function splitTextToDocs(node: TextNode): Doc[] {
     const text = getUnencodedText(node);
     const lines = text.split(/[\t\n\f\r ]+/);
 
-    let docs = join(line, lines).filter((doc) => doc !== '');
+    // Keep any leading empty string so `fill()` keeps words at even (content) indexes
+    // and line breaks at odd (separator) indexes.
+    let docs = join(line, lines);
+
+    if (docs[docs.length - 1] === '') {
+        docs.pop();
+    }
 
     if (startsWithLinebreak(text)) {
-        docs[0] = hardline;
+        docs[1] = hardline;
     }
     if (startsWithLinebreak(text, 2)) {
-        docs = [hardline, ...docs];
+        docs = ['', hardline, ...docs];
     }
 
     if (endsWithLinebreak(text)) {
         docs[docs.length - 1] = hardline;
     }
     if (endsWithLinebreak(text, 2)) {
-        docs = [...docs, hardline];
+        docs = [...docs, '', hardline];
     }
 
     return docs;
